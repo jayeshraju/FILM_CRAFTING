@@ -1,0 +1,23 @@
+{
+  "name": "filmcraft",
+  "version": "1.0.0",
+  "description": "Professional social networking platform for filmmakers",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "mobile",
+    "shared"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev --workspace=backend\" \"npm run dev --workspace=mobile\"",
+    "dev:backend": "npm run dev --workspace=backend",
+    "dev:mobile": "npm run dev --workspace=mobile",
+    "build": "npm run build --workspace=backend && npm run build --workspace=mobile",
+    "test": "npm test --workspace=backend && npm test --workspace=mobile",
+    "lint": "eslint . --ext .ts,.tsx,.js,.jsx"
+  },
+  "devDependencies": {
+    "concurrently": "^7.6.0",
+    "eslint": "^8.54.0"
+  }
+}

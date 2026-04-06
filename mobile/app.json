@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "FilmCraft",
+    "slug": "filmcraft",
+    "version": "1.0.0",
+    "assetBracketsExpectationLevel": "web",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1a1a1a"
+    },
+    "updates": {
+      "fallbackToCacheTimeout": 0
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTabletMode": true,
+      "bundleIdentifier": "com.filmcraft.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#1a1a1a"
+      },
+      "package": "com.filmcraft.app"
+    },
+    "web": {}
+  }
+}
