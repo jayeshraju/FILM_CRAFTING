@@ -14,9 +14,8 @@ export const config = {
   firebaseProjectId: process.env.FIREBASE_PROJECT_ID || '',
   firebaseStorageBucket: process.env.FIREBASE_STORAGE_BUCKET || '',
   firebaseServiceAccount: process.env.FIREBASE_SERVICE_ACCOUNT || '',
-  nodeEnv: process.env.NODE_ENV || 'development',
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
-  corsOrigin: process.env.CORS_ORIGIN || process.env.FRONTEND_URL || 'http://localhost:5173',
+  corsOrigin: process.env.CORS_ORIGIN || process.env.FRONTEND_URL || /localhost:\d+/,
   
   // Security Settings
   rateLimitWindowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '900000', 10), // 15 minutes

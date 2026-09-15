@@ -8,7 +8,9 @@
     "dev": "node --import tsx ./src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "test": "jest"
+    "test": "jest",
+    "cleanup": "node --import tsx ./scripts/cleanup.ts",
+    "cleanup:dry": "cross-env DRY_RUN=true node --import tsx ./scripts/cleanup.ts"
   },
   "dependencies": {
     "bcryptjs": "latest",
@@ -20,19 +22,26 @@
     "express-validator": "latest",
     "helmet": "latest",
     "jsonwebtoken": "latest",
+    "mongodb": "^7.1.1",
     "mongoose": "latest",
     "morgan": "latest",
-    "multer": "latest",
+    "multer": "^2.1.1",
+    "sharp": "^0.34.5",
     "socket.io": "latest",
-    "uuid": "latest"
+    "uuid": "^13.0.0"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
     "@types/compression": "^1.8.1",
     "@types/express": "latest",
+    "@types/jest": "^30.0.0",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/morgan": "^1.9.10",
-    "@types/node": "latest",
+    "@types/multer": "^2.1.0",
+    "@types/node": "^25.6.0",
+    "@types/supertest": "^7.2.0",
+    "cross-env": "^10.1.0",
+    "supertest": "^7.2.2",
     "tsx": "latest",
     "typescript": "latest"
   }

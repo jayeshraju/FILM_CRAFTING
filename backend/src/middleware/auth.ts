@@ -1,7 +1,7 @@
 import { Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-import { config } from '../config/index.ts';
-import { AuthRequest } from './error.ts';
+import { config } from '../config/index.js';
+import { AuthRequest } from './error.js';
 
 export const authenticate = (req: AuthRequest, res: Response, next: NextFunction) => {
   try {

@@ -1,15 +1,19 @@
-import jwt from 'jsonwebtoken';
-import { config } from '../config/index.ts';
+import jwt, { Secret } from 'jsonwebtoken';
+import { config } from '../config/index.js';
 
 export const generateToken = (userId: string, email: string): string => {
-  return jwt.sign({ id: userId, email }, config.jwtSecret, {
+  const secret: Secret = config.jwtSecret as Secret;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const options: any = {
     expiresIn: config.jwtExpire,
-  });
+  };
+  return jwt.sign({ id: userId, email }, secret, options);
 };
 
 export const verifyToken = (token: string) => {
   try {
-    return jwt.verify(token, config.jwtSecret);
+    const secret: Secret = config.jwtSecret as Secret;
+    return jwt.verify(token, secret);
   } catch (error) {
     return null;
   }

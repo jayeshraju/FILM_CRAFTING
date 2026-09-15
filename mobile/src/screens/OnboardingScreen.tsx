@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   SafeAreaView,
   Button,
+  Alert,
 } from 'react-native';
 
 const OnboardingScreen = ({ navigation }: any) => {
@@ -34,7 +35,7 @@ const OnboardingScreen = ({ navigation }: any) => {
 
   const handleContinue = () => {
     if (selectedRoles.length === 0) {
-      alert('Please select at least one role');
+      Alert.alert('Please select at least one role');
       return;
     }
     navigation.navigate('FeedList');

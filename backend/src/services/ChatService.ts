@@ -6,7 +6,7 @@ export class ChatService {
     let chat = await Chat.findOne({
       type: 'direct',
       participants: { $all: [userId1, userId2] },
-    });
+    }).populate('participants');
 
     if (!chat) {
       chat = new Chat({
@@ -14,6 +14,7 @@ export class ChatService {
         participants: [userId1, userId2],
       });
       await chat.save();
+      await chat.populate('participants');
     }
 
     return chat;

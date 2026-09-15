@@ -1,12 +1,12 @@
 import { Response, NextFunction } from 'express';
-import { AuthRequest } from '../middleware/error.ts';
-import { AuthService } from '../services/AuthService.ts';
-import { sendError, sendSuccess } from '../utils/response.ts';
-import { body, validationResult } from 'express-validator';
+import { AuthRequest } from '../middleware/error.js';
+import { AuthService } from '../services/AuthService.js';
+import { sendError, sendSuccess } from '../utils/response.js';
+import { validationResult } from 'express-validator';
 
 export const registerController = async (req: AuthRequest, res: Response, next?: NextFunction) => {
   try {
-    const { email, password, firstName, lastName } = req.body;
+    const { email, password, firstName, lastName, roles } = req.body;
 
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -17,7 +17,7 @@ export const registerController = async (req: AuthRequest, res: Response, next?:
       return res.status(400).json({ success: false, error: 'All fields are required' });
     }
 
-    const result = await AuthService.register(email, password, firstName, lastName);
+    const result = await AuthService.register(email, password, firstName, lastName, roles);
     res.status(201).json(sendSuccess(result, 'User registered successfully', 201));
   } catch (error: any) {
     res.status(400).json(sendError(error.message || 'Registration failed', 400));

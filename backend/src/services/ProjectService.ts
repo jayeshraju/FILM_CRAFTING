@@ -59,6 +59,24 @@ export class ProjectService {
     );
   }
 
+  static async rejectMember(projectId: string, userId: string) {
+    return await Project.findByIdAndUpdate(
+      projectId,
+      {
+        $set: { 'team.$[elem].status': 'rejected' },
+      },
+      {
+        arrayFilters: [{ 'elem.userId': userId }],
+        new: true,
+      }
+    );
+  }
+
+  static async getPendingRequests(projectId: string) {
+    return Project.findById(projectId)
+      .populate('team.userId', 'firstName lastName avatar roles');
+  }
+
   static async searchProjects(query: string, filters: Record<string, any>) {
     const mongoQuery: Record<string, any> = {
       $or: [

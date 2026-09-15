@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "dev": "expo start",
-    "build": "expo build:android && expo build:ios",
+    "build:android": "eas build -p android",
+    "build:ios": "eas build -p ios",
     "test": "jest"
   },
   "dependencies": {
@@ -33,6 +34,8 @@
   "devDependencies": {
     "@types/react": "latest",
     "@types/react-native": "latest",
+    "@types/react-native-vector-icons": "^6.4.18",
+    "@types/redux-persist": "^4.0.0",
     "jest": "latest",
     "typescript": "latest"
   }

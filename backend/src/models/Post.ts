@@ -4,9 +4,18 @@ interface IPost extends mongoose.Document {
   author: mongoose.Types.ObjectId;
   content: string;
   media: {
-    url: string;
-    type: 'image' | 'video' | 'reel';
-    duration?: number;
+    gridfsId?: mongoose.Types.ObjectId;
+    thumbnailGridfsId?: mongoose.Types.ObjectId;   // separate GridFS entry for JPEG thumb
+    type: 'image';
+    mimetype: string;
+    compressionLabel?: string;
+    originalSize?: number;       // bytes before compression
+    compressedSize?: number;     // bytes after compression
+    compressionRatio?: number;   // percentage saved (0-100)
+    width?: number;
+    height?: number;
+    originalName: string;
+    uploadedAt: Date;
   }[];
   project?: mongoose.Types.ObjectId;
   likes: mongoose.Types.ObjectId[];
@@ -26,9 +35,18 @@ const postSchema = new mongoose.Schema<IPost>(
     content: { type: String, default: '' },
     media: [
       {
-        url: String,
-        type: { type: String, enum: ['image', 'video', 'reel'] },
-        duration: Number,
+        gridfsId:          { type: mongoose.Schema.Types.ObjectId },
+        thumbnailGridfsId: { type: mongoose.Schema.Types.ObjectId },
+        type:              { type: String, enum: ['image'], required: true },
+        mimetype:          { type: String, required: true },
+        compressionLabel:  String,
+        originalSize:      Number,
+        compressedSize:    Number,
+        compressionRatio:  Number,
+        width:             Number,
+        height:            Number,
+        originalName:      { type: String, required: true },
+        uploadedAt:        { type: Date, default: Date.now },
       },
     ],
     project: { type: mongoose.Schema.Types.ObjectId, ref: 'Project' },

@@ -6,19 +6,22 @@ import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
 import http from 'http';
 import { Server as SocketIOServer } from 'socket.io';
-import { connectDBBackground, getIsConnected } from './config/database.ts';
-import { config } from './config/index.ts';
-import { errorHandler } from './middleware/error.ts';
-import { monitoringMiddleware } from './middleware/monitoring.ts';
+import { connectDBBackground, getIsConnected } from './config/database.js';
+import { config } from './config/index.js';
+import { errorHandler } from './middleware/error.js';
+import { monitoringMiddleware } from './middleware/monitoring.js';
+// GridFS initialized in database config
 
 // Import routes
-import authRoutes from './routes/auth.ts';
-import userRoutes from './routes/user.ts';
-import postRoutes from './routes/post.ts';
-import projectRoutes from './routes/project.ts';
-import chatRoutes from './routes/chat.ts';
-import notificationRoutes from './routes/notification.ts';
-import monitoringRoutes from './routes/monitoring.ts';
+import authRoutes from './routes/auth.js';
+import userRoutes from './routes/user.js';
+import postsRoutes from './routes/posts.js';
+import mediaRoutes from './routes/media.js';
+import projectRoutes from './routes/project.js';
+import chatRoutes from './routes/chat.js';
+import notificationRoutes from './routes/notification.js';
+import monitoringRoutes from './routes/monitoring.js';
+import taskRoutes from './routes/task.js';
 
 const app = express();
 const server = http.createServer(app);
@@ -61,9 +64,9 @@ app.use(cors({
 app.use(compression());
 app.use(morgan('dev'));
 app.use(monitoringMiddleware); // Track all requests for monitoring
-// Increase limit to 20MB to support base64-encoded image/video uploads
-app.use(express.json({ limit: '20mb' }));
-app.use(express.urlencoded({ extended: true, limit: '20mb' }));
+// JSON body limit — media uploads use FormData (multer), not JSON base64
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ limit: '2mb', extended: true }));
 
 // Rate limiting — use config values
 const generalLimiter = rateLimit({
@@ -81,6 +84,7 @@ const authLimiter = rateLimit({
   message: 'Too many login attempts, please try again later',
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => config.isDevelopment, // Skip rate limiting in development
 });
 
 // Apply general rate limiter to all /api requests
@@ -89,13 +93,35 @@ app.use('/api/', generalLimiter);
 app.use('/api/auth/register', authLimiter);
 app.use('/api/auth/login', authLimiter);
 
-// Health check (always available)
-app.get('/health', (req, res) => {
-  res.json({
-    status: 'ok',
-    timestamp: new Date().toISOString(),
-    database: getIsConnected() ? 'connected' : 'connecting...',
-  });
+// Health check (always available, no auth)
+app.get('/health', async (req, res) => {
+  try {
+    const connected = getIsConnected();
+    let dbName: string | undefined;
+    let collections: string[] = [];
+
+    if (connected) {
+      // Use the mongoose module already imported at top of file
+      const mongooseModule = await import('mongoose');
+      const conn = mongooseModule.default.connection;
+      dbName = conn.db?.databaseName;
+      try {
+        const cols = await conn.db?.listCollections().toArray();
+        collections = (cols ?? []).map((c: any) => c.name).sort();
+      } catch { /* non-fatal */ }
+    }
+
+    res.json({
+      status: 'ok',
+      timestamp: new Date().toISOString(),
+      uptimeSeconds: Math.floor(process.uptime()),
+      db: connected ? 'connected' : 'connecting',
+      dbName,
+      collections,
+    });
+  } catch (err: any) {
+    res.status(500).json({ status: 'error', error: err.message });
+  }
 });
 
 // Database status middleware — gives a friendly error if MongoDB not yet connected
@@ -113,11 +139,13 @@ app.use('/api', (req, res, next) => {
 // API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
-app.use('/api/posts', postRoutes);
+app.use('/api/media', mediaRoutes);
+app.use('/api/posts', postsRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/chats', chatRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/monitoring', monitoringRoutes); // Monitoring endpoints
+app.use('/api/tasks', taskRoutes);
 
 // Socket.IO - Real-time features
 io.on('connection', (socket) => {

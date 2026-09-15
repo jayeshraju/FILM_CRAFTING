@@ -3,7 +3,7 @@ import { generateToken } from '../utils/jwt.js';
 import bcryptjs from 'bcryptjs';
 
 export class AuthService {
-  static async register(email: string, password: string, firstName: string, lastName: string) {
+  static async register(email: string, password: string, firstName: string, lastName: string, roles?: string[]) {
     try {
       // Check if user exists
       const existingUser = await User.findOne({ email });
@@ -17,6 +17,7 @@ export class AuthService {
         password,
         firstName,
         lastName,
+        ...(roles && roles.length > 0 ? { roles } : {}),
       });
 
       await user.save();

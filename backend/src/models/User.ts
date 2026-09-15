@@ -26,12 +26,14 @@ interface IUser extends mongoose.Document {
   phone: string;
   followers: mongoose.Types.ObjectId[];
   following: mongoose.Types.ObjectId[];
+  followersCount: number;
+  followingCount: number;
   skills: string[];
   portfolio: {
     title: string;
     description: string;
     mediaUrl: string;
-    type: 'image' | 'video' | 'reel';
+    type: 'image';
   }[];
   firebaseUID?: string;
   isVerified: boolean;
@@ -55,13 +57,15 @@ const userSchema = new mongoose.Schema<IUser>(
     phone: { type: String, default: '' },
     followers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     following: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    followersCount: { type: Number, default: 0 },
+    followingCount: { type: Number, default: 0 },
     skills: [String],
     portfolio: [
       {
         title: String,
         description: String,
         mediaUrl: String,
-        type: { type: String, enum: ['image', 'video', 'reel'] },
+        type: { type: String, enum: ['image'] },
         createdAt: { type: Date, default: Date.now },
       },
     ],
@@ -76,6 +80,13 @@ const userSchema = new mongoose.Schema<IUser>(
 // Note: email has unique: true, so no need for explicit index
 userSchema.index({ email: 1, isActive: 1 });
 userSchema.index({ firebaseUID: 1 });
+userSchema.index({ isActive: 1 });
+userSchema.index({ roles: 1 });
+// Follow graph traversal & Discover page
+userSchema.index({ following: 1 });
+userSchema.index({ followers: 1 });
+// Text search for Discover search bar
+userSchema.index({ firstName: 'text', lastName: 'text', bio: 'text' });
 
 // Hash password before saving
 userSchema.pre('save', async function () {

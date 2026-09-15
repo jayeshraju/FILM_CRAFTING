@@ -24,6 +24,7 @@ interface IProject extends mongoose.Document {
   tasks: mongoose.Types.ObjectId[];
   posts: mongoose.Types.ObjectId[];
   isPublic: boolean;
+  projectChatId?: mongoose.Types.ObjectId; // group chat created when first member is approved
   createdAt: Date;
   updatedAt: Date;
 }
@@ -60,7 +61,8 @@ const projectSchema = new mongoose.Schema<IProject>(
     ],
     tasks: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Task' }],
     posts: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Post' }],
-    isPublic: { type: Boolean, default: true },
+    isPublic:      { type: Boolean, default: true },
+    projectChatId: { type: mongoose.Schema.Types.ObjectId, ref: 'Chat' },
   },
   { timestamps: true }
 );

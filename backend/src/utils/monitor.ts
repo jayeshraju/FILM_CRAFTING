@@ -61,7 +61,7 @@ class Monitor {
     
     cpus.forEach(cpu => {
       totalUser += cpu.times.user;
-      totalSystem += cpu.times.system;
+      totalSystem += cpu.times.sys;
     });
 
     return {

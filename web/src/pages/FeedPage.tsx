@@ -1,271 +1,171 @@
-import { useState, useEffect, useRef } from 'react'
-import { postApi } from '../api/client'
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
 import { useAuth } from '../contexts/AuthContext'
+import { postApi } from '../api/client'
+import ParticleBackground from '../components/ParticleBackground'
+import CreatePost from '../components/CreatePost'
+import PostCard from '../components/PostCard'
 
 interface Post {
     _id: string
+    author: { _id: string; firstName: string; lastName: string; avatar?: string }
     content: string
-    media?: { url: string; type: 'image' | 'video' | 'reel' }[]
-    author: { _id: string; firstName: string; lastName: string; avatar?: string; roles?: string[] }
+    media: any[]
     likes: string[]
-    comments: { _id: string; author: { _id: string; firstName: string; lastName: string }; content: string; createdAt: string }[]
+    comments: any[]
     createdAt: string
 }
-
-const Avatar = ({ name, avatar, size = 'md' }: { name: string; avatar?: string; size?: string }) => (
-    avatar
-        ? <img src={avatar} className={`avatar avatar-${size}`} alt={name} style={{ objectFit: 'cover' }} />
-        : <div className={`avatar avatar-${size}`}>{name?.charAt(0)?.toUpperCase() || '?'}</div>
-)
 
 export default function FeedPage() {
     const { user, loading: authLoading } = useAuth()
     const [posts, setPosts] = useState<Post[]>([])
-    const [loading, setLoading] = useState(true)
-    const [content, setContent] = useState('')
-    const [mediaPreview, setMediaPreview] = useState<string | null>(null)
-    const [mediaType, setMediaType] = useState<'image' | 'video' | null>(null)
-    const [posting, setPosting] = useState(false)
-    const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({})
-    const [commentText, setCommentText] = useState<Record<string, string>>({})
-    const imageRef = useRef<HTMLInputElement>(null)
-    const videoRef = useRef<HTMLInputElement>(null)
+    const [page, setPage] = useState(1)
+    const [hasMore, setHasMore] = useState(true)
+    const [loading, setLoading] = useState(false)
+    const [error, setError] = useState('')
+    const sentinelRef = useRef<HTMLDivElement>(null)
+    const observerRef = useRef<IntersectionObserver | null>(null)
 
-    const fetchPosts = async () => {
+    const token = localStorage.getItem('fc_token') || ''
+    const userId = user?.id || ''
+
+    const fetchPosts = useCallback(async (pageNum: number) => {
+        if (loading) return
         try {
+            setLoading(true)
             const res = await postApi.getAllPosts()
-            // Handle different response structures
-            let data = res.data?.data || res.data || []
-            
-            // If data is an object with a data property, extract it
-            if (!Array.isArray(data) && typeof data === 'object' && 'data' in data) {
-                data = data.data || []
+            const envelope = res.data?.data || res.data
+            // Backend returns { posts: [...], pagination: {} }
+            const newPosts: Post[] = Array.isArray(envelope)
+                ? envelope
+                : (Array.isArray(envelope?.posts) ? envelope.posts : [])
+            const pagination = envelope?.pagination
+
+            if (pageNum === 1) {
+                setPosts(newPosts)
+            } else {
+                setPosts(prev => {
+                    const ids = new Set(prev.map(p => p._id))
+                    return [...prev, ...newPosts.filter(p => !ids.has(p._id))]
+                })
             }
-            
-            // Ensure we have an array
-            if (!Array.isArray(data)) {
-                data = []
-            }
-            
-            setPosts(data)
-        } catch (err: any) {
-            console.error('Fetch posts error:', err)
-            // Silently fail on first load - don't show error, just show empty state
-            setPosts([])
+            setHasMore(pagination?.hasMore ?? false)
+            setError('')
+        } catch {
+            setError('Failed to load posts. Make sure the backend is running.')
         } finally {
             setLoading(false)
         }
-    }
+    }, [loading])
 
     useEffect(() => {
-        if (!authLoading) {
-            fetchPosts()
-        }
-    }, [authLoading])
+        if (!authLoading && user) fetchPosts(1)
+    }, [authLoading, user?.id])
 
-    const handleMediaSelect = (e: React.ChangeEvent<HTMLInputElement>, type: 'image' | 'video') => {
-        const file = e.target.files?.[0]
-        if (!file) return
+    // Infinite scroll
+    useEffect(() => {
+        const obs = new IntersectionObserver(entries => {
+            if (entries[0].isIntersecting && hasMore && !loading) {
+                setPage(p => { fetchPosts(p + 1); return p + 1 })
+            }
+        }, { threshold: 0.1 })
+        if (sentinelRef.current) obs.observe(sentinelRef.current)
+        observerRef.current = obs
+        return () => obs.disconnect()
+    }, [hasMore, loading])
 
-        // Check file size — 10MB limit (base64 expansion ~1.37x, stays under 20MB server limit)
-        const maxSizeMB = 10
-        if (file.size > maxSizeMB * 1024 * 1024) {
-            alert(`File too large. Maximum size is ${maxSizeMB}MB.`)
-            e.target.value = ''
-            return
-        }
+    const handlePostCreated = (newPost: Post) => setPosts(prev => [newPost, ...prev])
 
-        const reader = new FileReader()
-        reader.onload = () => {
-            setMediaPreview(reader.result as string)
-            setMediaType(type)
-        }
-        reader.readAsDataURL(file)
-        e.target.value = ''
+    const handleLike = async (postId: string) => {
+        await postApi.likePost(postId)
+        setPosts(prev => prev.map(p => {
+            if (p._id !== postId) return p
+            const liked = p.likes.includes(userId)
+            return { ...p, likes: liked ? p.likes.filter(id => id !== userId) : [...p.likes, userId] }
+        }))
     }
 
-    const clearMedia = () => {
-        setMediaPreview(null)
-        setMediaType(null)
-    }
-
-    const handlePost = async () => {
-        if (!content.trim() && !mediaPreview) return
-        setPosting(true)
+    const handleDelete = async (postId: string) => {
+        if (!window.confirm('Delete this post?')) return
         try {
-            // Send in the format the backend expects: flat mediaUrl/mediaType
-            // The backend PostController converts these to the media[] array format
-            await postApi.createPost({
-                content,
-                mediaUrl: mediaPreview || undefined,
-                mediaType: mediaType || undefined,
-            } as any)
-            setContent('')
-            clearMedia()
-            await fetchPosts()
+            await postApi.deletePost(postId)
+            setPosts(prev => prev.filter(p => p._id !== postId))
         } catch {
-            console.error('Failed to create post')
-        } finally {
-            setPosting(false)
+            setError('Failed to delete post')
         }
     }
 
-    const handleLike = async (id: string) => {
-        try {
-            await postApi.likePost(id)
-            setPosts(ps => ps.map(p =>
-                p._id === id
-                    ? { ...p, likes: p.likes.includes(user!.id) ? p.likes.filter(l => l !== user!.id) : [...p.likes, user!.id] }
-                    : p
-            ))
-        } catch { }
-    }
-
-    const handleComment = async (postId: string) => {
-        const text = commentText[postId]?.trim()
-        if (!text) return
-        try {
-            await postApi.addComment(postId, text)
-            setCommentText(c => ({ ...c, [postId]: '' }))
-            await fetchPosts()
-        } catch { }
-    }
-
-    const timeAgo = (d: string) => {
-        const diff = Date.now() - new Date(d).getTime()
-        const mins = Math.floor(diff / 60000)
-        if (mins < 1) return 'just now'
-        if (mins < 60) return `${mins}m ago`
-        const hrs = Math.floor(mins / 60)
-        if (hrs < 24) return `${hrs}h ago`
-        return `${Math.floor(hrs / 24)}d ago`
-    }
+    if (authLoading) return (
+        <div className="loading-wrap" style={{ height: '100vh' }}>
+            <div className="spinner" /><span>Loading FilmCraft…</span>
+        </div>
+    )
 
     return (
-        <div>
-            <div className="page-header">
-                <h1>Your Feed</h1>
-                <p>See what filmmakers are sharing</p>
-            </div>
+        <div style={{ position: 'relative', minHeight: '100vh' }}>
+            <ParticleBackground />
+            <div className="view-enter" style={{ position: 'relative', zIndex: 10 }}>
+                <div style={{ maxWidth: 640, margin: '0 auto', padding: '0 0 40px' }}>
 
-            {/* Composer */}
-            <div className="post-composer">
-                <div className="post-composer-row">
-                    <Avatar name={user?.firstName || '?'} avatar={user?.avatar} size="md" />
-                    <textarea
-                        value={content}
-                        onChange={e => setContent(e.target.value)}
-                        placeholder={`What's on your mind, ${user?.firstName}?`}
-                        rows={3}
-                        style={{ flex: 1, resize: 'none' }}
-                    />
-                </div>
+                    {/* ── Composer ── */}
+                    <CreatePost onPostCreated={handlePostCreated} />
 
-                {/* Media Preview */}
-                {mediaPreview && (
-                    <div className="media-preview-wrap">
-                        {mediaType === 'image'
-                            ? <img src={mediaPreview} alt="preview" className="media-preview-img" />
-                            : <video src={mediaPreview} controls className="media-preview-img" />
-                        }
-                        <button className="media-preview-remove" onClick={clearMedia} title="Remove">✕</button>
-                    </div>
-                )}
-
-                <div className="post-composer-actions">
-                    <div style={{ display: 'flex', gap: 8 }}>
-                        <input ref={imageRef} type="file" accept="image/*" style={{ display: 'none' }}
-                            onChange={e => handleMediaSelect(e, 'image')} />
-                        <input ref={videoRef} type="file" accept="video/*" style={{ display: 'none' }}
-                            onChange={e => handleMediaSelect(e, 'video')} />
-                        <button className="media-attach-btn" onClick={() => imageRef.current?.click()} title="Attach image">
-                            📷 Photo
-                        </button>
-                        <button className="media-attach-btn" onClick={() => videoRef.current?.click()} title="Attach video">
-                            🎬 Video
-                        </button>
-                    </div>
-                    <button className="btn btn-primary btn-sm" onClick={handlePost}
-                        disabled={posting || (!content.trim() && !mediaPreview)}>
-                        {posting ? 'Posting…' : '✦ Post'}
-                    </button>
-                </div>
-            </div>
-
-            {loading ? (
-                <div className="loading-wrap"><div className="spinner" /> Loading feed…</div>
-            ) : posts.length === 0 ? (
-                <div className="empty-state">
-                    <h3>No posts yet</h3>
-                    <p>Be the first to share something with the FilmCraft community!</p>
-                </div>
-            ) : (
-                posts.map(post => (
-                    <div key={post._id} className="post-card">
-                        <div className="post-header">
-                            <Avatar name={post.author?.firstName || '?'} avatar={post.author?.avatar} size="md" />
-                            <div className="post-author-info">
-                                <h4>{post.author?.firstName} {post.author?.lastName}</h4>
-                                <p>{post.author?.roles?.[0] || 'Filmmaker'} · {timeAgo(post.createdAt)}</p>
-                            </div>
-                        </div>
-                        {post.content && <div className="post-content">{post.content}</div>}
-
-                        {/* Media — read from DB media[] array */}
-                        {post.media && post.media.length > 0 && (
-                            <div className="post-media">
-                                {(post.media[0].type === 'video' || post.media[0].type === 'reel')
-                                    ? <video src={post.media[0].url} controls className="post-media-file" />
-                                    : <img src={post.media[0].url} alt="post media" className="post-media-file" />
-                                }
-                            </div>
-                        )}
-
-                        <div className="post-actions">
-                            <button
-                                className={`post-action-btn ${post.likes.includes(user?.id || '') ? 'liked' : ''}`}
-                                onClick={() => handleLike(post._id)}
+                    {/* ── Error ── */}
+                    <AnimatePresence>
+                        {error && (
+                            <motion.div
+                                initial={{ opacity: 0, y: -10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0 }}
+                                className="error-msg"
+                                style={{ marginBottom: 20 }}
                             >
-                                ❤️ {post.likes.length} {post.likes.length === 1 ? 'Like' : 'Likes'}
-                            </button>
-                            <button className="post-action-btn"
-                                onClick={() => setExpandedComments(c => ({ ...c, [post._id]: !c[post._id] }))}>
-                                💬 {post.comments.length} {post.comments.length === 1 ? 'Comment' : 'Comments'}
-                            </button>
-                            <button className="post-action-btn">↗ Share</button>
-                        </div>
+                                {error}
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
 
-                        {/* Comments section */}
-                        {expandedComments[post._id] && (
-                            <div className="comments-section">
-                                {(post.comments || []).map(c => (
-                                    <div key={c._id} className="comment-item">
-                                        <div className="avatar avatar-sm">{c.author?.firstName?.[0] || '?'}</div>
-                                        <div>
-                                            <span className="comment-author">{c.author?.firstName} {c.author?.lastName}</span>
-                                            <span className="comment-text"> {c.content}</span>
-                                        </div>
-                                    </div>
-                                ))}
-                                <div className="comment-input-row">
-                                    <div className="avatar avatar-sm">{user?.firstName?.[0] || '?'}</div>
-                                    <input
-                                        placeholder="Write a comment…"
-                                        value={commentText[post._id] || ''}
-                                        onChange={e => setCommentText(c => ({ ...c, [post._id]: e.target.value }))}
-                                        onKeyDown={e => e.key === 'Enter' && handleComment(post._id)}
-                                    />
-                                    <button className="btn btn-primary btn-sm"
-                                        onClick={() => handleComment(post._id)}
-                                        disabled={!commentText[post._id]?.trim()}>
-                                        Post
-                                    </button>
-                                </div>
-                            </div>
+                    {/* ── Posts ── */}
+                    <AnimatePresence mode="popLayout">
+                        {posts.length === 0 && !loading ? (
+                            <motion.div
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                className="empty-state"
+                            >
+                                <h3>🎬 No posts yet</h3>
+                                <p>Be the first filmmaker to share something!</p>
+                            </motion.div>
+                        ) : (
+                            posts.map(post => (
+                                <PostCard
+                                    key={post._id}
+                                    post={post}
+                                    currentUserId={userId}
+                                    onLike={handleLike}
+                                    onDelete={handleDelete}
+                                />
+                            ))
+                        )}
+                    </AnimatePresence>
+
+                    {/* ── Skeletons while loading ── */}
+                    {loading && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 16 }}>
+                            {[1, 2, 3].map(i => (
+                                <div key={i} className="skeleton" style={{ height: 220, borderRadius: 16 }} />
+                            ))}
+                        </div>
+                    )}
+
+                    {/* ── Infinite scroll sentinel ── */}
+                    <div ref={sentinelRef} style={{ height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 24 }}>
+                        {!hasMore && posts.length > 0 && (
+                            <p style={{ color: 'var(--color-muted)', fontSize: 13 }}>— You're all caught up —</p>
                         )}
                     </div>
-                ))
-            )}
+                </div>
+            </div>
         </div>
     )
 }

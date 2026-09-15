@@ -4,37 +4,52 @@ import { PostService } from '../services/PostService.js';
 import { sendError, sendSuccess } from '../utils/response.js';
 import { NotificationService } from '../services/NotificationService.js';
 import { Post } from '../models/Post.js';
+import { logger } from '../utils/logger.js';
 
+/**
+ * Legacy JSON-only post creation.
+ * Media should be sent via FormData to POST /api/posts (handled by routes/posts.ts).
+ * This controller only handles text-only posts or posts with external media URLs.
+ */
 export const createPostController = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const body = req.body;
-  const content: string = body.content || '';
-  const mediaUrl: string | undefined = body.mediaUrl;
-  const mediaType: string | undefined = body.mediaType;
-  const projectId: string | undefined = body.projectId;
-
-  // Build the final media array — support both incoming formats:
-  //   Format A (from web frontend): { mediaUrl, mediaType }
-  //   Format B (direct/legacy):     { media: [{ url, type }] }
-  let resolvedMedia: { url: string; type: string }[] = [];
-
-  if (Array.isArray(body.media) && body.media.length > 0) {
-    // Format B: media array already provided
-    resolvedMedia = body.media;
-  } else if (mediaUrl) {
-    // Format A: flat fields from frontend, convert to array
-    resolvedMedia = [{ url: mediaUrl, type: mediaType || 'image' }];
-  }
-
-  // Validate: must have either content or media
-  if (!content && resolvedMedia.length === 0) {
-    return res.status(400).json(sendError('Post must have content or media', 400));
-  }
-
   try {
+    const body = req.body;
+    const content: string = body.content || '';
+    const projectId: string | undefined = body.projectId;
+
+    logger.info(`[Post] Received text-only post: content=${!!content}`);
+
+    // Build the final media array (external URLs only — no base64)
+    let resolvedMedia: { url: string; type: string }[] = [];
+
+    if (Array.isArray(body.media) && body.media.length > 0) {
+      // Only accept external URL media, reject base64 data URLs
+      resolvedMedia = body.media.filter((m: any) =>
+        m.url && !m.url.startsWith('data:')
+      );
+      if (resolvedMedia.length < body.media.length) {
+        logger.warn('[Post] Rejected base64 media in JSON body. Use FormData upload instead.');
+      }
+    }
+
+    // Validate: must have either content or media
+    if (!content && resolvedMedia.length === 0) {
+      logger.warn(`[Post] No content or media`);
+      return res.status(400).json(sendError(
+        'Post must have content or media. For file uploads, use multipart/form-data.',
+        400
+      ));
+    }
+
+    // Create and save post
     const post = await PostService.createPost(req.user!.id, content, resolvedMedia, projectId);
+    logger.info(`[Post] Created: ${post._id}`);
+
     res.status(201).json(sendSuccess(post, 'Post created successfully', 201));
   } catch (error: any) {
-    res.status(400).json(sendError(error.message, 400));
+    logger.error(`[Post Controller] Error: ${error.message}`);
+    console.error('[Error Stack]', error);
+    res.status(500).json(sendError(`Server error: ${error.message}`, 500));
   }
 });
 

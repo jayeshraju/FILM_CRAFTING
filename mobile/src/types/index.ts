@@ -16,7 +16,7 @@ export interface PortfolioItem {
   title: string;
   description: string;
   mediaUrl: string;
-  type: 'image' | 'video' | 'reel';
+  type: 'image';
 }
 
 export interface Post {
@@ -32,8 +32,7 @@ export interface Post {
 
 export interface Media {
   url: string;
-  type: 'image' | 'video' | 'reel';
-  duration?: number;
+  type: 'image';
 }
 
 export interface Comment {

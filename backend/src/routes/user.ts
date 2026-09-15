@@ -1,15 +1,15 @@
 import { Router } from 'express';
-import { authenticate } from '../middleware/auth.ts';
+import { authenticate } from '../middleware/auth.js';
 import {
   getAllUsersController,
   getUserByIdController,
   searchUsersController,
-  followUserController,
-  unfollowUserController,
+  toggleFollowController,
   addPortfolioItemController,
+  removePortfolioItemController,
   getRecommendationsController,
   updateProfileController,
-} from '../controllers/UserController.ts';
+} from '../controllers/UserController.js';
 
 const router = Router();
 
@@ -19,9 +19,10 @@ router.get('/search', authenticate, searchUsersController);
 router.get('/recommendations', authenticate, getRecommendationsController);
 router.put('/profile', authenticate, updateProfileController);
 router.post('/portfolio', authenticate, addPortfolioItemController);
+router.delete('/portfolio/:itemId', authenticate, removePortfolioItemController);
 // GET /users/:id — fetch single user profile (put at end after other routes)
 router.get('/:userId', authenticate, getUserByIdController);
-router.post('/:userId/follow', authenticate, followUserController);
-router.post('/:userId/unfollow', authenticate, unfollowUserController);
+// PATCH /users/:userId/follow — idempotent toggle (replaces POST follow + POST unfollow)
+router.patch('/:userId/follow', authenticate, toggleFollowController);
 
 export default router;

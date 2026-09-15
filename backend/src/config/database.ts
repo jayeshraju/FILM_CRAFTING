@@ -49,13 +49,19 @@ export const connectDBBackground = (maxRetries = 10): void => {
       try {
         await mongoose.connect(config.mongoUri, {
           connectTimeoutMS: 30000,
-          socketTimeoutMS: 45000,
+          socketTimeoutMS: 60000,
           serverSelectionTimeoutMS: 30000,
           bufferCommands: false,
           maxPoolSize: 10,
         });
         isConnected = true;
         console.log(`✓ MongoDB connected (background, attempt ${i})`);
+        
+        // Initialize GridFS after successful connection
+        const { initializeGridFS } = await import('../utils/gridfs');
+        initializeGridFS();
+        console.log('✓ GridFS initialized');
+        
         mongoose.connection.on('error', () => { isConnected = false; });
         mongoose.connection.on('disconnected', () => { isConnected = false; });
         mongoose.connection.on('reconnected', () => { isConnected = true; });

@@ -58,6 +58,15 @@ export const ProjectService = {
 
   approveMember: (projectId: string, userId: string) =>
     apiClient.post(`/projects/${projectId}/approve`, { userId }),
+
+  denyMember: (projectId: string, userId: string) =>
+    apiClient.post(`/projects/${projectId}/deny`, { userId }),
+
+  requestCollaboration: (projectId: string, role: string, message: string) =>
+    apiClient.post(`/projects/${projectId}/collaborate`, { role, message }),
+
+  getWorkspace: (projectId: string) =>
+    apiClient.get(`/projects/${projectId}/workspace`),
 };
 
 export const ChatService = {

@@ -7,6 +7,9 @@ import {
   SafeAreaView,
   TouchableOpacity,
   Image,
+  Alert,
+  Modal,
+  TextInput,
 } from 'react-native';
 import { ProjectService } from '../services';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
@@ -26,6 +29,10 @@ interface Project {
 const ProjectsScreen = () => {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(false);
+  const [collabProject, setCollabProject] = useState<Project | null>(null);
+  const [collabRole, setCollabRole] = useState('');
+  const [collabMsg, setCollabMsg] = useState('');
+  const [collabSending, setCollabSending] = useState(false);
 
   useEffect(() => {
     loadProjects();
@@ -40,6 +47,25 @@ const ProjectsScreen = () => {
       console.error('Error loading projects:', error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const sendCollabRequest = async () => {
+    if (!collabProject || !collabRole || !collabMsg.trim()) {
+      Alert.alert('Missing fields', 'Please fill in your role and message.');
+      return;
+    }
+    setCollabSending(true);
+    try {
+      await ProjectService.requestCollaboration(collabProject._id, collabRole, collabMsg);
+      Alert.alert('Sent!', 'Your collaboration request has been sent.');
+      setCollabProject(null);
+      setCollabRole('');
+      setCollabMsg('');
+    } catch (err: any) {
+      Alert.alert('Error', err?.response?.data?.error || 'Failed to send request');
+    } finally {
+      setCollabSending(false);
     }
   };
 
@@ -90,10 +116,18 @@ const ProjectsScreen = () => {
         </View>
       )}
 
-      <TouchableOpacity style={styles.viewButton}>
-        <Text style={styles.viewButtonText}>View Project</Text>
-        <MaterialIcons name="arrow-forward" size={16} color="#fff" />
-      </TouchableOpacity>
+      <View style={styles.buttonRow}>
+        <TouchableOpacity style={styles.viewButton}>
+          <Text style={styles.viewButtonText}>View Project</Text>
+          <MaterialIcons name="arrow-forward" size={16} color="#fff" />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.collabButton}
+          onPress={() => setCollabProject(item)}
+        >
+          <Text style={styles.collabButtonText}>🤝 Collaborate</Text>
+        </TouchableOpacity>
+      </View>
     </TouchableOpacity>
   );
 
@@ -119,6 +153,57 @@ const ProjectsScreen = () => {
         }
         contentContainerStyle={styles.list}
       />
+
+      {/* Collaboration Request Modal */}
+      <Modal visible={!!collabProject} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>
+              Join: {collabProject?.title}
+            </Text>
+            <Text style={styles.modalSubtitle}>
+              Send a collaboration request to the creator.
+            </Text>
+
+            <Text style={styles.fieldLabel}>Your Role</Text>
+            <TextInput
+              value={collabRole}
+              onChangeText={setCollabRole}
+              placeholder="e.g. Editor, Cinematographer..."
+              placeholderTextColor="#555"
+              style={styles.modalInput}
+            />
+
+            <Text style={styles.fieldLabel}>Message</Text>
+            <TextInput
+              value={collabMsg}
+              onChangeText={setCollabMsg}
+              placeholder="Tell them about yourself..."
+              placeholderTextColor="#555"
+              multiline
+              numberOfLines={3}
+              style={[styles.modalInput, { minHeight: 80, textAlignVertical: 'top' }]}
+            />
+
+            <TouchableOpacity
+              onPress={sendCollabRequest}
+              disabled={collabSending}
+              style={[styles.sendButton, collabSending && { opacity: 0.6 }]}
+            >
+              <Text style={styles.sendButtonText}>
+                {collabSending ? 'Sending…' : 'Send Request'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => setCollabProject(null)}
+              style={styles.cancelButton}
+            >
+              <Text style={styles.cancelButtonText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -204,7 +289,12 @@ const styles = StyleSheet.create({
     marginRight: 8,
     fontWeight: '500',
   },
+  buttonRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
   viewButton: {
+    flex: 1,
     flexDirection: 'row',
     backgroundColor: '#FF6B6B',
     borderRadius: 8,
@@ -219,6 +309,22 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginRight: 6,
   },
+  collabButton: {
+    flex: 1,
+    backgroundColor: '#0f3460',
+    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#e94560',
+  },
+  collabButtonText: {
+    color: '#e94560',
+    fontWeight: '600',
+    fontSize: 13,
+  },
   emptyContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -227,6 +333,62 @@ const styles = StyleSheet.create({
   emptyText: {
     color: '#999',
     fontSize: 16,
+  },
+  // Modal styles
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+  },
+  modalContent: {
+    backgroundColor: '#1a1a2e',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 24,
+  },
+  modalTitle: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  modalSubtitle: {
+    color: '#aaa',
+    fontSize: 13,
+    marginBottom: 16,
+  },
+  fieldLabel: {
+    color: '#ccc',
+    marginBottom: 6,
+    fontSize: 14,
+  },
+  modalInput: {
+    backgroundColor: '#0f3460',
+    color: '#fff',
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 12,
+    fontSize: 14,
+  },
+  sendButton: {
+    backgroundColor: '#e94560',
+    borderRadius: 12,
+    padding: 14,
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  sendButtonText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 15,
+  },
+  cancelButton: {
+    padding: 10,
+    alignItems: 'center',
+  },
+  cancelButtonText: {
+    color: '#aaa',
+    fontSize: 14,
   },
 });
 

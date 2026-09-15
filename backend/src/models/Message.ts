@@ -5,7 +5,7 @@ interface IMessage extends mongoose.Document {
   content: string;
   chatId: mongoose.Types.ObjectId;
   mediaUrl?: string;
-  mediaType?: 'image' | 'video' | 'audio';
+  mediaType?: 'image';
   readBy: mongoose.Types.ObjectId[];
   createdAt: Date;
   updatedAt: Date;
@@ -17,7 +17,7 @@ const messageSchema = new mongoose.Schema<IMessage>(
     content: { type: String, required: true },
     chatId: { type: mongoose.Schema.Types.ObjectId, ref: 'Chat', required: true },
     mediaUrl: String,
-    mediaType: { type: String, enum: ['image', 'video', 'audio'] },
+    mediaType: { type: String, enum: ['image'] },
     readBy: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   },
   { timestamps: true }

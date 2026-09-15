@@ -13,6 +13,7 @@ import ProfileScreen from '../screens/ProfileScreen';
 import SearchScreen from '../screens/SearchScreen';
 import ProjectsScreen from '../screens/ProjectsScreen';
 import ChatScreen from '../screens/ChatScreen';
+import NotificationsPage from '../screens/NotificationsPage';
 
 const Stack = createStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -50,6 +51,7 @@ const HomeNavigator = () => (
         else if (route.name === 'Search') iconName = 'search';
         else if (route.name === 'Projects') iconName = 'work';
         else if (route.name === 'Chat') iconName = 'chat';
+        else if (route.name === 'Notifications') iconName = 'notifications';
         else if (route.name === 'Profile') iconName = 'person';
 
         return <MaterialIcons name={iconName} size={size} color={color} />;
@@ -66,6 +68,7 @@ const HomeNavigator = () => (
     <Tab.Screen name="Search" component={SearchScreen} />
     <Tab.Screen name="Projects" component={ProjectsScreen} />
     <Tab.Screen name="Chat" component={ChatScreen} />
+    <Tab.Screen name="Notifications" component={NotificationsPage} />
     <Tab.Screen name="Profile" component={ProfileScreen} />
   </Tab.Navigator>
 );

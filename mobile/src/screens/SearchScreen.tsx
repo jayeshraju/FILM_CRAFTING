@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,7 +9,7 @@ import {
   TouchableOpacity,
   Image,
 } from 'react-native';
-import { UserService } from '../services';
+import { UserService, AuthService } from '../services';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 
 interface User {
@@ -24,6 +24,22 @@ const SearchScreen = () => {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<User[]>([]);
   const [selectedRole, setSelectedRole] = useState('');
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [followMap, setFollowMap] = useState<Record<string, boolean>>({});
+  const [followLoading, setFollowLoading] = useState<Record<string, boolean>>({});
+
+  // Get current user ID on mount
+  useEffect(() => {
+    const loadCurrentUser = async () => {
+      try {
+        const response = await AuthService.getMe();
+        setCurrentUserId(response.data.data._id || response.data._id);
+      } catch (error) {
+        console.error('Error loading current user:', error);
+      }
+    };
+    loadCurrentUser();
+  }, []);
 
   const handleSearch = async (text: string) => {
     setQuery(text);
@@ -34,10 +50,38 @@ const SearchScreen = () => {
 
     try {
       const response = await UserService.searchUsers(text, selectedRole);
-      setResults(response.data.data);
+      const allUsers = response.data.data || response.data;
+      // Filter out current user from results
+      const filteredUsers = (Array.isArray(allUsers) ? allUsers : []).filter(
+        (u: User) => u._id !== currentUserId
+      );
+      setResults(filteredUsers);
+      
+      // Initialize follow map for new results
+      const newFollowMap: Record<string, boolean> = {};
+      filteredUsers.forEach((u: User) => {
+        newFollowMap[u._id] = followMap[u._id] || false;
+      });
+      setFollowMap(newFollowMap);
     } catch (error) {
       console.error('Error searching users:', error);
     }
+  };
+
+  const handleToggleFollow = async (userId: string) => {
+    setFollowLoading(l => ({ ...l, [userId]: true }));
+    try {
+      if (followMap[userId]) {
+        await UserService.unfollowUser(userId);
+        setFollowMap(m => ({ ...m, [userId]: false }));
+      } else {
+        await UserService.followUser(userId);
+        setFollowMap(m => ({ ...m, [userId]: true }));
+      }
+    } catch (error) {
+      console.error('Error toggling follow:', error);
+    }
+    setFollowLoading(l => ({ ...l, [userId]: false }));
   };
 
   const roles = [
@@ -49,29 +93,42 @@ const SearchScreen = () => {
     'actor',
   ];
 
-  const renderUserItem = ({ item }: { item: User }) => (
-    <View style={styles.userCard}>
-      <Image
-        source={{ uri: item.avatar || 'https://via.placeholder.com/50' }}
-        style={styles.userAvatar}
-      />
-      <View style={styles.userInfo}>
-        <Text style={styles.userName}>
-          {item.firstName} {item.lastName}
-        </Text>
-        <View style={styles.roles}>
-          {item.roles.slice(0, 2).map((role: string, idx: number) => (
-            <Text key={idx} style={styles.roleTag}>
-              {role}
-            </Text>
-          ))}
+  const renderUserItem = ({ item }: { item: User }) => {
+    const isFollowing = followMap[item._id];
+    const isLoading = followLoading[item._id];
+    
+    return (
+      <View style={styles.userCard}>
+        <Image
+          source={{ uri: item.avatar || 'https://via.placeholder.com/50' }}
+          style={styles.userAvatar}
+        />
+        <View style={styles.userInfo}>
+          <Text style={styles.userName}>
+            {item.firstName} {item.lastName}
+          </Text>
+          <View style={styles.roles}>
+            {item.roles.slice(0, 2).map((role: string, idx: number) => (
+              <Text key={idx} style={styles.roleTag}>
+                {role}
+              </Text>
+            ))}
+          </View>
         </View>
+        <TouchableOpacity
+          style={[styles.followButton, isFollowing && styles.followButtonActive]}
+          onPress={() => handleToggleFollow(item._id)}
+          disabled={isLoading}
+        >
+          <MaterialIcons 
+            name={isFollowing ? 'check' : 'add'} 
+            size={20} 
+            color="#fff" 
+          />
+        </TouchableOpacity>
       </View>
-      <TouchableOpacity style={styles.followButton}>
-        <MaterialIcons name="add" size={20} color="#fff" />
-      </TouchableOpacity>
-    </View>
-  );
+    );
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -223,6 +280,9 @@ const styles = StyleSheet.create({
     height: 36,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  followButtonActive: {
+    backgroundColor: '#4CAF50',
   },
   emptyContainer: {
     flex: 1,

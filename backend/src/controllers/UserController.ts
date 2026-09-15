@@ -2,12 +2,12 @@ import { Response } from 'express';
 import { AuthRequest, asyncHandler } from '../middleware/error.js';
 import { UserService } from '../services/UserService.js';
 import { sendError, sendSuccess } from '../utils/response.js';
-import { NotificationService } from '../services/NotificationService.js';
 import { User } from '../models/User.js';
 
 export const getAllUsersController = asyncHandler(async (req: AuthRequest, res: Response) => {
   try {
-    const users = await User.find({ isActive: true }).select('-password').limit(100);
+    const currentUserId = req.user?.id;
+    const users = await UserService.getAllUsers(currentUserId);
     res.json(sendSuccess(users, 'Users fetched successfully'));
   } catch (error: any) {
     res.status(400).json(sendError(error.message, 400));
@@ -28,7 +28,12 @@ export const getUserByIdController = asyncHandler(async (req: AuthRequest, res: 
 export const searchUsersController = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { query, role, location } = req.query;
   try {
-    const users = await UserService.searchUsers(query as string, { role, location });
+    const currentUserId = req.user?.id;
+    const users = await UserService.searchUsers(
+      query as string,
+      { role, location },
+      currentUserId
+    );
     res.json(sendSuccess(users, 'Users fetched successfully'));
   } catch (error: any) {
     res.status(400).json(sendError(error.message, 400));
@@ -49,22 +54,16 @@ export const updateProfileController = asyncHandler(async (req: AuthRequest, res
   }
 });
 
-export const followUserController = asyncHandler(async (req: AuthRequest, res: Response) => {
+/**
+ * PATCH /api/users/:userId/follow
+ * Single idempotent endpoint — toggles follow/unfollow atomically.
+ * Returns { action: 'followed'|'unfollowed', isFollowing: boolean }
+ */
+export const toggleFollowController = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { userId } = req.params;
   try {
-    const user = await UserService.followUser(req.user!.id, userId);
-    await NotificationService.createNotification(userId, 'follow', req.user!.id, `started following you`);
-    res.json(sendSuccess(user, 'User followed successfully'));
-  } catch (error: any) {
-    res.status(400).json(sendError(error.message, 400));
-  }
-});
-
-export const unfollowUserController = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const { userId } = req.params;
-  try {
-    const user = await UserService.unfollowUser(req.user!.id, userId);
-    res.json(sendSuccess(user, 'User unfollowed successfully'));
+    const result = await UserService.toggleFollow(req.user!.id, userId);
+    res.json(sendSuccess(result, result.action === 'followed' ? 'User followed' : 'User unfollowed'));
   } catch (error: any) {
     res.status(400).json(sendError(error.message, 400));
   }
@@ -75,6 +74,16 @@ export const addPortfolioItemController = asyncHandler(async (req: AuthRequest, 
   try {
     const user = await UserService.addPortfolioItem(req.user!.id, { title, description, mediaUrl, type });
     res.json(sendSuccess(user, 'Portfolio item added successfully'));
+  } catch (error: any) {
+    res.status(400).json(sendError(error.message, 400));
+  }
+});
+
+export const removePortfolioItemController = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const { itemId } = req.params;
+  try {
+    const user = await UserService.removePortfolioItem(req.user!.id, itemId);
+    res.json(sendSuccess(user, 'Portfolio item removed successfully'));
   } catch (error: any) {
     res.status(400).json(sendError(error.message, 400));
   }
